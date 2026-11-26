@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parkinson's Screening Game</title>
+<style>
+  :root { --cyan:#28beff; --green:#28dc96; --amber:#ffbe32; --navy:#080f23; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--navy); color:#fff;
+    font-family:Arial,Helvetica,sans-serif; overflow-x:hidden; }
+  .scene { display:none; min-height:100%; padding:20px 16px calc(20px + env(safe-area-inset-bottom));
+    flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center;
+    background:center/cover no-repeat; }
+  .scene.on { display:flex; }
+  h1 { font-size:clamp(26px,6vw,46px); margin:0; }
+  h2 { font-size:clamp(18px,4vw,26px); margin:0; color:var(--cyan); }
+  p { margin:0; }
+  .btn { width:min(260px,70vw); height:auto; cursor:pointer; user-select:none; touch-action:manipulation;
+    transition:transform .1s; }
+  .btn:active { transform:scale(.95); }
+  .row { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; align-items:center; }
+  .card { width:min(300px,42vw); cursor:pointer; touch-action:manipulation; }
+  .panel { background:rgba(8,20,42,.88); border:1px solid #28beff55; border-radius:14px;
+    padding:18px; width:min(720px,100%); }
+  .panel ol { text-align:left; margin:10px 0 0; padding-left:24px; line-height:1.6; font-size:clamp(15px,3.6vw,19px); }
+  .ref { width:min(220px,50vw); background:#fff; border-radius:8px; padding:6px; }
+  #canvasWrap { width:min(900px,100%); }
+  #pad { width:100%; aspect-ratio:760/440; background:#fff; border:3px solid var(--cyan);
+    border-radius:8px; touch-action:none; cursor:crosshair; display:block; }
+  .small { font-size:13px; color:#9aa5b9; max-width:620px; }
+  .bar { height:18px; background:#1b2a4a; border-radius:9px; overflow:hidden; margin:10px 0; }
+  .bar > i { display:block; height:100%; width:0; transition:width .8s; }
+  #label { font-size:15px; letter-spacing:2px; }
+  #result { font-size:clamp(22px,5vw,34px); font-weight:bold; margin:6px 0; }
+  .spin { width:54px; height:54px; border:6px solid #28beff33; border-top-color:var(--cyan);
+    border-radius:50%; animation:s 1s linear infinite; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  #mute { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px; z-index:9;
+    width:48px; height:48px; border-radius:50%; border:0; font-size:22px; background:#0c1937cc; color:#fff; }
+</style>
+</head>
+<body>
+<button id="mute" aria-label="Toggle sound">🔊</button>
+
+<section class="scene on" id="menu" style="background-image:url(static/img/menu_bg.png)">
+  <img src="static/img/brain.png" width="90" alt="">
+  <h1>Parkinson's Screening Game</h1>
+  <p class="small">Draw a spiral or a wave and see what the model thinks.</p>
+  <img class="btn" src="static/img/start.png" data-go="select" alt="Start">
+</section>
+
+<section class="scene" id="select" style="background-image:url(static/img/selection_bg.png)">
+  <h1>Choose a Test</h1>
+  <div class="row">
+    <img class="btn" src="static/img/spiral_test.png" data-test="spiral" alt="Spiral test">
+    <img class="btn" src="static/img/wave_test.png" data-test="wave" alt="Wave test">
+  </div>
+  <img class="btn" src="static/img/back.png" data-go="menu" alt="Back" style="width:min(180px,50vw)">
+</section>
+
+<section class="scene" id="instr" style="background-image:url(static/img/instruction_bg.png)">
+  <h1 id="iTitle"></h1>
+  <div class="panel">
+    <h2>TEST INSTRUCTIONS</h2>
+    <ol>
+      <li>Follow the <span id="iName"></span> pattern shown on the screen.</li>
+      <li>Use your finger, stylus or mouse to draw it.</li>
+      <li>Keep your drawing as close to the reference as possible.</li>
+      <li>Draw at a comfortable and natural pace.</li>
+      <li>You can clear and redraw before submitting.</li>
+    </ol>
+    <div style="margin-top:14px"><img class="ref" id="iRef" alt="Reference pattern"></div>
+  </div>
+  <div class="row">
+    <img class="btn" src="static/img/back.png" data-go="select" alt="Back" style="width:min(180px,45vw)">
+    <img class="btn" src="static/img/start_game.png" id="begin" alt="Start" style="width:min(220px,50vw)">
+  </div>
+</section>
+
+<section class="scene" id="load" style="background-image:url(static/img/loading_bg.png)">
+  <div class="spin"></div><h2 id="loadTxt">Get ready…</h2>
+</section>
+
+<section class="scene" id="draw" style="background-image:url(static/img/drawing_bg.png)">
+  <h2 id="dTitle"></h2>
+  <p>Draw the pattern inside the white area</p>
+  <div class="row" style="align-items:flex-start">
+    <div id="canvasWrap"><canvas id="pad" width="760" height="440"></canvas></div>
+    <div><p class="small">Reference</p><img class="ref" id="dRef" alt="Reference pattern" style="width:min(170px,40vw)"></div>
+  </div>
+  <div class="row">
+    <img class="btn" src="static/img/back.png" data-go="instr" alt="Back" style="width:min(150px,30vw)">
+    <img class="btn" src="static/img/clear.png" id="clear" alt="Clear" style="width:min(170px,34vw)">
+    <img class="btn" src="static/img/submit.png" id="submit" alt="Submit" style="width:min(170px,34vw)">
+  </div>
+  <p class="small" id="err"></p>
+</section>
+
+<section class="scene" id="res" style="background-image:url(static/img/result_bg.png)">
+  <div class="panel">
+    <p class="small">MODEL OUTPUT</p>
+    <p id="label"></p>
+    <p id="result"></p>
+    <div class="bar"><i id="fill"></i></div>
+    <p id="score"></p>
+    <p class="small" style="margin:14px auto 0">This is an experimental screening prototype, not a medical diagnosis.
+      The model score is not a clinical probability. If you have any health concerns, please consult a doctor.</p>
+  </div>
+  <div class="row">
+    <img class="btn" src="static/img/retry.png" id="retry" alt="Retry" style="width:min(200px,45vw)">
+    <img class="btn" src="static/img/home.png" data-go="menu" alt="Home" style="width:min(200px,45vw)">
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const snd = n => { if (muted) return; const a = new Audio(`static/audio/${n}.wav`); a.play().catch(()=>{}); };
+const music = new Audio("static/audio/background.mp3"); music.loop = true; music.volume = .3;
+let muted = false, test = null, started = false;
+
+function show(id) {
+  document.querySelectorAll(".scene").forEach(s => s.classList.toggle("on", s.id === id));
+  window.scrollTo(0, 0);
+}
+// Browsers only allow audio after a tap
+document.addEventListener("pointerdown", () => {
+  if (!started && !muted) { started = true; music.play().catch(()=>{}); }
+}, { once:true });
+$("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊";
+  muted ? music.pause() : music.play().catch(()=>{}); };
+
+document.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => { snd("click"); show(el.dataset.go); }));
+document.querySelectorAll("[data-test]").forEach(el => el.addEventListener("click", () => {
+  snd("click"); test = el.dataset.test;
+  const name = test === "spiral" ? "spiral" : "wave";
+  $("iTitle").textContent = name.toUpperCase() + " TEST";
+  $("iName").textContent = name;
+  $("iRef").src = $("dRef").src = `static/img/${name}_reference.png`;
+  $("dTitle").textContent = name.toUpperCase() + " DRAWING TEST";
+  show("instr");
+}));
+
+$("begin").onclick = () => {
+  snd("start"); show("load");
+  let n = 3; $("loadTxt").textContent = "Get ready… 3";
+  const t = setInterval(() => {
+    if (--n === 0) { clearInterval(t); clearPad(); show("draw"); } else $("loadTxt").textContent = "Get ready… " + n;
+  }, 700);
+};
+
+// ---- Drawing: same canvas size / line style as the original pygame version (760x440, width 4) ----
+const pad = $("pad"), ctx = pad.getContext("2d");
+let drawing = false, has = false;
+function clearPad() {
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, pad.width, pad.height);
+  ctx.strokeStyle = "rgb(15,25,45)"; ctx.fillStyle = "rgb(15,25,45)";
+  ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = "round";
+  has = false; $("err").textContent = "";
+}
+const pos = e => { const r = pad.getBoundingClientRect();
+  return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+pad.addEventListener("pointerdown", e => {
+  e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = has = true;
+  const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y);
+  ctx.arc(x, y, 2, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(x, y);
+});
+pad.addEventListener("pointermove", e => {
+  if (!drawing) return; e.preventDefault();
+  // coalesced events give smooth lines on fast finger movement
+  (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => { ctx.lineTo(...pos(ev)); ctx.stroke(); });
+});
+["pointerup", "pointercancel"].forEach(t => pad.addEventListener(t, () => drawing = false));
+$("clear").onclick = () => { snd("click"); clearPad(); };
+
+$("submit").onclick = async () => {
+  if (!has) { $("err").textContent = "Please draw something first."; return; }
+  snd("submit"); $("err").textContent = "Analysing…";
+  try {
+    const r = await fetch("predict", { method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ image: pad.toDataURL("image/png"), test_type: test }) });
+    if (!r.ok) throw 0;
+    showResult(await r.json());
+  } catch { $("err").textContent = "Could not reach the server. Please try again in a moment."; }
+};
+
+function showResult({ prediction, confidence }) {
+  const pd = prediction.toLowerCase().includes("parkinson");
+  const col = pd ? "var(--amber)" : "var(--green)";
+  $("label").textContent = "PATTERN DETECTED"; $("label").style.color = col;
+  $("result").textContent = pd ? "Parkinson's-associated pattern" : "Healthy-associated pattern";
+  $("result").style.color = col;
+  $("fill").style.background = col; $("fill").style.width = "0";
+  $("score").textContent = `Model score: ${(confidence * 100).toFixed(1)}%`;
+  snd("result"); show("res");
+  setTimeout(() => $("fill").style.width = (confidence * 100) + "%", 50);
+}
+$("retry").onclick = () => { snd("click"); show("instr"); };
+</script>
+</body>
+</html>
