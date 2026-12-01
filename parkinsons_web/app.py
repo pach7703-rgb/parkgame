@@ -10,7 +10,7 @@ app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_pat
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 MODELS = {t: joblib.load(os.path.join(BASE, "models", f"{t}_random_forest.joblib"))["model"]
-          for t in ("spiral", "wave")}
+          for t in ("spiral", "wave", "square", "triangle")}
 
 
 def features(img):  # identical to training / the original pygame get_features()

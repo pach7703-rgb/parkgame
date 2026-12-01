@@ -55,6 +55,8 @@
   <div class="row">
     <img class="btn" src="static/img/spiral_test.png" data-test="spiral" alt="Spiral test">
     <img class="btn" src="static/img/wave_test.png" data-test="wave" alt="Wave test">
+    <img class="btn" src="static/img/square_test.png" data-test="square" alt="Square test">
+    <img class="btn" src="static/img/triangle_test.png" data-test="triangle" alt="Triangle test">
   </div>
   <img class="btn" src="static/img/back.png" data-go="menu" alt="Back" style="width:min(180px,50vw)">
 </section>
@@ -104,6 +106,7 @@
     <p id="result"></p>
     <div class="bar"><i id="fill"></i></div>
     <p id="score"></p>
+    <p class="small" id="demo" style="margin:10px auto 0;color:#ffbe32"></p>
     <p class="small" style="margin:14px auto 0">This is an experimental screening prototype, not a medical diagnosis.
       The model score is not a clinical probability. If you have any health concerns, please consult a doctor.</p>
   </div>
@@ -118,6 +121,7 @@ const $ = id => document.getElementById(id);
 const snd = n => { if (muted) return; const a = new Audio(`static/audio/${n}.wav`); a.play().catch(()=>{}); };
 const music = new Audio("static/audio/background.mp3"); music.loop = true; music.volume = .3;
 let muted = false, test = null, started = false;
+const DEMO = new Set(["square", "triangle"]);   // tests whose models were trained on simulated data
 
 function show(id) {
   document.querySelectorAll(".scene").forEach(s => s.classList.toggle("on", s.id === id));
@@ -133,7 +137,7 @@ $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "ðŸ”
 document.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => { snd("click"); show(el.dataset.go); }));
 document.querySelectorAll("[data-test]").forEach(el => el.addEventListener("click", () => {
   snd("click"); test = el.dataset.test;
-  const name = test === "spiral" ? "spiral" : "wave";
+  const name = test;
   $("iTitle").textContent = name.toUpperCase() + " TEST";
   $("iName").textContent = name;
   $("iRef").src = $("dRef").src = `static/img/${name}_reference.png`;
@@ -192,6 +196,7 @@ function showResult({ prediction, confidence }) {
   $("result").style.color = col;
   $("fill").style.background = col; $("fill").style.width = "0";
   $("score").textContent = `Model score: ${(confidence * 100).toFixed(1)}%`;
+  $("demo").textContent = DEMO.has(test) ? "Demo model: trained on simulated drawings only, not real patient data." : "";
   snd("result"); show("res");
   setTimeout(() => $("fill").style.width = (confidence * 100) + "%", 50);
 }
