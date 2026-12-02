@@ -192,12 +192,12 @@ function showResult({ prediction, confidence, conclusive }) {
   const ok = conclusive !== false;
   const pd = prediction.toLowerCase().includes("parkinson");
   const col = !ok ? "var(--cyan)" : pd ? "var(--amber)" : "var(--green)";
-  $("label").textContent = ok ? "PATTERN DETECTED" : "MODEL OUTPUT"; $("label").style.color = col;
-  $("result").textContent = !ok ? "Inconclusive" : pd ? "Parkinson's-associated pattern" : "Healthy-associated pattern";
+  $("label").textContent = ok ? "PATTERN DETECTED" : "LOW CONFIDENCE"; $("label").style.color = col;
+  $("result").textContent = (ok ? "" : "Leaning: ") + (pd ? "Parkinson's-associated pattern" : "Healthy-associated pattern");
   $("result").style.color = col;
   $("fill").style.background = col; $("fill").style.width = "0";
-  $("score").textContent = `Model score: ${(confidence * 100).toFixed(1)}%` + (ok ? "" : " (too close to call)");
-  $("demo").textContent = [ok ? "" : "The drawing was not clear enough for a reliable result. Try again, slowly and steadily.",
+  $("score").textContent = `Model score: ${(confidence * 100).toFixed(1)}%` + (ok ? "" : " (low confidence)");
+  $("demo").textContent = [ok ? "" : "The model is not confident about this drawing, so treat this as a weak lean, not a result. Try again, slowly and steadily.",
     DEMO.has(test) ? "Demo model: trained on simulated drawings only, not real patient data." : ""].filter(Boolean).join(" ");
   snd("result"); show("res");
   setTimeout(() => $("fill").style.width = (confidence * 100) + "%", 50);
