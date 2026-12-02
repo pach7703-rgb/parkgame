@@ -9,6 +9,8 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_path="/static")
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
+CONFIDENCE_MIN = 0.60   # below this the model is basically guessing -> report "inconclusive"
+
 MODELS = {t: joblib.load(os.path.join(BASE, "models", f"{t}_random_forest.joblib"))["model"]
           for t in ("spiral", "wave", "square", "triangle")}
 
@@ -43,7 +45,8 @@ def predict():
     img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img).convert("RGB")
     x = features(img)
     m = MODELS[test]
-    return jsonify(prediction=str(m.predict(x)[0]), confidence=float(m.predict_proba(x)[0].max()))
+    conf = float(m.predict_proba(x)[0].max())
+    return jsonify(prediction=str(m.predict(x)[0]), confidence=conf, conclusive=conf >= CONFIDENCE_MIN)
 
 
 if __name__ == "__main__":
